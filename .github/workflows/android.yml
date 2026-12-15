@@ -1,0 +1,69 @@
+name: Zbuduj APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Zależności i build web
+        run: |
+          npm ci
+          npm run build
+
+      - name: Projekt Android (Capacitor)
+        run: |
+          npx cap add android
+          npx --yes @capacitor/assets generate --android --iconBackgroundColor '#0d1828' --splashBackgroundColor '#0d1828'
+          sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/" android/app/build.gradle
+          sed -i "s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
+          npx cap sync android
+
+      - name: Stały klucz podpisu (aktualizacje instalują się na starej wersji)
+        run: |
+          mkdir -p ~/.android
+          cp ci/debug.keystore ~/.android/debug.keystore
+
+      - name: Gradle assembleDebug
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Zmień nazwę APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Dzienniczek-${{ github.run_number }}.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dzienniczek-${{ github.run_number }}
+          path: Dzienniczek-${{ github.run_number }}.apk
+
+      - name: Wydanie (Releases)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Dzienniczek ${{ github.run_number }}
+          body: Pobierz plik .apk na telefonie i zainstaluj.
+          files: Dzienniczek-${{ github.run_number }}.apk
