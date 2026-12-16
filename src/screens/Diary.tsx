@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { db, type DiaryDay } from '../db';
+import { SYMPTOM_GROUPS, SYMPTOM_SHORT } from '../data';
 import { addDays, dayKey, fmtDay } from '../lib';
-import { I, Scale, TopBar, useApp } from '../ui';
+import { I, Scale, SecTitle, TopBar, useApp } from '../ui';
 
 export default function Diary({ date }: { date?: string }) {
   const { settings, go, toast } = useApp();
@@ -19,6 +20,11 @@ export default function Diary({ date }: { date?: string }) {
 
   if (!d) return null;
   const symptoms = settings.symptoms.filter((s) => !s.hidden);
+  const known = new Set(SYMPTOM_GROUPS.flatMap((g) => g.ids));
+  const groups = [
+    ...SYMPTOM_GROUPS.map((g) => ({ name: g.name, items: symptoms.filter((s) => g.ids.includes(s.id)) })),
+    { name: 'Inne', items: symptoms.filter((s) => !known.has(s.id)) },
+  ].filter((g) => g.items.length);
 
   const update = (patch: Partial<DiaryDay>) => {
     const next = { ...d, ...patch, updated: Date.now() };
@@ -26,72 +32,76 @@ export default function Diary({ date }: { date?: string }) {
     setExists(true);
     db.diary.put(next);
   };
-  const mark = (id: string, v: '+' | '-') => {
+  // Dotknięcie = objaw był („+”). Reszta liczy się jako „−”, tak jak na kartce.
+  const toggle = (id: string) => {
     const marks = { ...d.marks };
-    if (marks[id] === v) delete marks[id]; else marks[id] = v;
+    if (marks[id] === '+') marks[id] = '-'; else marks[id] = '+';
     update({ marks });
   };
-  const restMinus = () => {
+  const finish = () => {
     const marks = { ...d.marks };
-    symptoms.forEach((s) => { if (!marks[s.id]) marks[s.id] = '-'; });
+    symptoms.forEach((s) => { if (marks[s.id] !== '+') marks[s.id] = '-'; });
     update({ marks });
+    toast('Dzień zapisany');
+    go({ name: 'home' });
   };
 
   const plus = symptoms.filter((s) => d.marks[s.id] === '+').length;
-  const minus = symptoms.filter((s) => d.marks[s.id] === '-').length;
-  const open = symptoms.length - plus - minus;
+  const minus = symptoms.length - plus;
 
   return (
     <div className="stack-lg">
-      <TopBar title="Dzienniczek głodu" />
+      <TopBar title="Dzienniczek głodu" sub="Zaznacz objawy, które pojawiły się choćby na chwilę." />
 
-      <div className="row between card" style={{ padding: 8 }}>
+      <div className="day-switch">
         <button className="icon-btn" onClick={() => setDay(addDays(day, -1))} aria-label="Poprzedni dzień">{I.back}</button>
-        <div style={{ textAlign: 'center' }}>
+        <div className="day-switch-label">
           <b>{day === today ? 'Dziś' : fmtDay(day, true)}</b>
-          <div className="tiny faint">{day === today ? fmtDay(day) : exists ? 'uzupełniony' : 'brak wpisu'}</div>
+          <span>{day === today ? fmtDay(day, true) : exists ? 'uzupełniony' : 'brak wpisu'}</span>
         </div>
         <button className="icon-btn" disabled={day >= today} style={{ transform: 'scaleX(-1)', opacity: day >= today ? 0.3 : 1 }}
           onClick={() => setDay(addDays(day, 1))} aria-label="Następny dzień">{I.back}</button>
       </div>
 
-      <div className="card stack">
-        <h3>Czy tego dnia…</h3>
-        <div className="chips">
-          <button className={'chip ' + (d.usedA ? 'on-a' : '')} onClick={() => update({ usedA: !d.usedA })}>{d.usedA ? '✓ ' : ''}był alkohol</button>
-          <button className={'chip ' + (d.usedN ? 'on-n' : '')} onClick={() => update({ usedN: !d.usedN })}>{d.usedN ? '✓ ' : ''}był (N)</button>
-        </div>
-        {(d.usedA || d.usedN) && (
-          <button className="link small" style={{ textAlign: 'left' }} onClick={() => go({ name: 'entry', kind: 'slip' })}>
-            Opisz wpadkę – pomoże na sesji ›
-          </button>
-        )}
+      <div className="use-toggle">
+        <button className={'use-btn a' + (d.usedA ? ' on' : '')} aria-pressed={d.usedA} onClick={() => update({ usedA: !d.usedA })}>
+          <span className="use-dot" />{d.usedA ? 'Był alkohol' : 'Bez alkoholu'}
+        </button>
+        <button className={'use-btn n' + (d.usedN ? ' on' : '')} aria-pressed={d.usedN} onClick={() => update({ usedN: !d.usedN })}>
+          <span className="use-dot" />{d.usedN ? 'Był (N)' : 'Bez (N)'}
+        </button>
+      </div>
+      {(d.usedA || d.usedN) && (
+        <button className="link small" style={{ textAlign: 'left', marginTop: -12 }} onClick={() => go({ name: 'entry', kind: 'slip' })}>
+          Opisz wpadkę – pomoże na sesji ›
+        </button>
+      )}
+
+      <div className="tally-bar">
+        <div><b className="t-plus">+{plus}</b><span>pojawiło się</span></div>
+        <div><b>−{minus}</b><span>{exists && d.updated ? 'nie było' : 'reszta'}</span></div>
       </div>
 
-      <div className="card">
-        <div className="row between" style={{ marginBottom: 4 }}>
-          <div className="tally">
-            <span style={{ color: 'var(--buoy)' }}>+{plus}</span>
-            <span className="muted">−{minus}</span>
+      {groups.map((g) => (
+        <section key={g.name} className="stack" style={{ gap: 10 }}>
+          <SecTitle>{g.name}</SecTitle>
+          <div className="sym-grid">
+            {g.items.map((s) => {
+              const on = d.marks[s.id] === '+';
+              return (
+                <button key={s.id} className={'sym-tile' + (on ? ' on' : '')} aria-pressed={on} onClick={() => toggle(s.id)}>
+                  <span className="sym-check">{on && I.check}</span>
+                  <span>{SYMPTOM_SHORT[s.id] ?? s.label}</span>
+                </button>
+              );
+            })}
           </div>
-          {open > 0 && <button className="link small" onClick={restMinus}>Resztę oznacz „−” ({open})</button>}
-        </div>
-        <p className="hint" style={{ marginBottom: 6 }}>„+” gdy objaw pojawił się choćby na chwilę, „−” gdy nie było go wcale.</p>
-        {symptoms.map((s) => (
-          <div key={s.id} className="sym">
-            <p>{s.label}</p>
-            <div className="pm">
-              <button className={'plus' + (d.marks[s.id] === '+' ? ' on' : '')} onClick={() => mark(s.id, '+')} aria-label="Pojawił się">+</button>
-              <button className={'minus' + (d.marks[s.id] === '-' ? ' on' : '')} onClick={() => mark(s.id, '-')} aria-label="Nie było">−</button>
-            </div>
-          </div>
-        ))}
-      </div>
+        </section>
+      ))}
 
       <div className="card stack">
         <h3>Jak spałem ostatniej nocy?</h3>
         <Scale value={d.sleep} onChange={(v) => update({ sleep: v })} low="fatalnie" high="świetnie" invert />
-        <p className="hint">Sen mocno wpływa na głód, szczególnie po stymulantach.</p>
       </div>
 
       <label className="field">
@@ -104,8 +114,8 @@ export default function Diary({ date }: { date?: string }) {
         <textarea value={d.note ?? ''} placeholder="Coś ważnego? Co pomogło?" onChange={(e) => update({ note: e.target.value })} />
       </label>
 
-      <button className="btn primary block" onClick={() => { toast('Dzienniczek zapisany'); go({ name: 'home' }); }}>Gotowe</button>
-      <p className="hint" style={{ textAlign: 'center', marginTop: -12 }}>Zapisuje się na bieżąco.</p>
+      <button className="btn primary block" onClick={finish}>Zapisz dzień</button>
+      <p className="hint" style={{ textAlign: 'center', marginTop: -12 }}>Niezaznaczone objawy zapiszą się jako „−”.</p>
     </div>
   );
 }

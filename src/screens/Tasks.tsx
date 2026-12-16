@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Task } from '../db';
 import { dayKey, fmtDay } from '../lib';
 import { compressImage } from '../native';
+import { hasValidToken, queueRemoteDelete, syncTasks } from '../google';
 import { I, TopBar, useApp } from '../ui';
 
 const empty = (): Task => ({ created: Date.now(), title: '', note: '', done: false, photos: [] });
@@ -23,7 +24,7 @@ export default function Tasks() {
     <div key={t.id} className="card stack">
       <div className="task">
         <button className={'check' + (t.done ? ' on' : '')} aria-label="Zrobione"
-          onClick={() => db.tasks.update(t.id!, { done: !t.done })}>{t.done && I.check}</button>
+          onClick={() => db.tasks.update(t.id!, { done: !t.done, updated: Date.now() })}>{t.done && I.check}</button>
         <button className="grow" style={{ textAlign: 'left' }} onClick={() => setEdit(t)}>
           <b className={t.done ? 'done-title' : ''}>{t.title || 'Kartka bez tytułu'}</b>
           <div className="tiny faint">
@@ -44,6 +45,7 @@ export default function Tasks() {
   return (
     <div className="stack-lg">
       <TopBar title="Kartki z terapii" back={() => go({ name: 'home' })} />
+      <SyncBar />
       <button className="btn primary block" onClick={() => setEdit(empty())}>{I.camera} Dodaj kartkę / zadanie</button>
 
       {tasks.length === 0 && (
@@ -83,11 +85,13 @@ function TaskEditor({ task, onClose, onSaved }: { task: Task; onClose: () => voi
   };
 
   const save = async () => {
-    if (t.id) await db.tasks.put(t); else await db.tasks.add(t);
+    const next = { ...t, updated: Date.now() };
+    if (next.id) await db.tasks.put(next); else await db.tasks.add(next);
     onSaved();
   };
   const remove = async () => {
     if (!t.id || !confirm('Usunąć tę kartkę razem ze zdjęciami?')) return;
+    if (t.gid) await queueRemoteDelete(t.gid);
     await db.tasks.delete(t.id);
     onClose();
   };
@@ -130,6 +134,42 @@ function TaskEditor({ task, onClose, onSaved }: { task: Task; onClose: () => voi
       </label>
 
       <button className="btn primary block" disabled={busy || (!t.title.trim() && !t.photos.length)} onClick={save}>Zapisz</button>
+    </div>
+  );
+}
+
+function SyncBar() {
+  const { settings, go, toast } = useApp();
+  const [busy, setBusy] = useState(false);
+  const g = settings.google;
+  const run = async (quiet = false) => {
+    setBusy(true);
+    try { const m = await syncTasks(); if (!quiet) toast(m); }
+    catch (e) { if (!quiet) toast((e as Error).message); }
+    finally { setBusy(false); }
+  };
+  // po otwarciu ekranu: cicha synchronizacja, jeśli mamy ważne połączenie
+  useEffect(() => {
+    if (g?.clientId && g.listId) hasValidToken().then((ok) => { if (ok) run(true); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  if (!g?.clientId) {
+    return (
+      <button className="sync-bar" onClick={() => go({ name: 'settings' })}>
+        <span className="grow"><b>Zadania Google</b><span className="tiny faint" style={{ display: 'block' }}>Połącz, żeby kartki były też w Twoich zadaniach</span></span>
+        <span className="link small">Ustaw</span>
+      </button>
+    );
+  }
+  return (
+    <div className="sync-bar">
+      <span className="grow">
+        <b>Lista „Terapia” w Zadaniach Google</b>
+        <span className="tiny faint" style={{ display: 'block' }}>
+          {g.lastSync ? `ostatnio ${new Date(g.lastSync).toLocaleString('pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : 'jeszcze nie synchronizowano'}
+        </span>
+      </span>
+      <button className="btn" disabled={busy} onClick={() => run()}>{busy ? 'Chwila…' : 'Synchronizuj'}</button>
     </div>
   );
 }

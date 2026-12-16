@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type DiaryDay, type Entry, type Settings, type Task } from '../db';
 import { addDays, computeStats, cravingByDay, dayKey, fmtDay, fmtTime, parseDay, plural, zl } from '../lib';
 import { shareFile } from '../native';
-import { LineChart, TopBar, useApp } from '../ui';
+import { I, LineChart, TopBar, useApp } from '../ui';
 import { EntryRow, entryTitle } from './History';
 
 function analyse(range: number, diary: DiaryDay[], entries: Entry[], tasks: Task[], s: Settings) {
@@ -74,29 +74,36 @@ export default function Summary() {
 
   return (
     <div className="stack-lg">
-      <TopBar title="Na sesję" />
+      <TopBar title="Na sesję" sub={`${fmtDay(a.from)} – ${fmtDay(a.today)}`}
+        right={<button className="icon-btn" onClick={share} aria-label="Udostępnij raport">{I.share}</button>} />
       <div className="seg">
         {[7, 14, 30].map((r) => <button key={r} className={range === r ? 'on' : ''} onClick={() => setRange(r)}>{r} dni</button>)}
       </div>
-      <p className="muted small" style={{ marginTop: -10 }}>{fmtDay(a.from)} – {fmtDay(a.today)}</p>
 
-      <div className="counters">
-        <div className="card counter">
-          <span className="tag tag-a">Alkohol</span>
-          <div className="num" style={{ fontSize: 40 }}>{range - a.useA}</div>
-          <div className="lbl">z {range} dni bez</div>
+      <section className="week-hero">
+        <div className="week-hero-top">
+          <div>
+            <div className="week-big">{a.days.filter((k) => !a.st.A.has(k) && !a.st.N.has(k)).length}<span>/{range}</span></div>
+            <p className="muted small">dni bez alkoholu i (N)</p>
+          </div>
+          <div className="week-side">
+            <p><span className="dot-a" />{range - a.useA} bez alkoholu</p>
+            <p><span className="dot-n" />{range - a.useN} bez (N)</p>
+          </div>
         </div>
-        <div className="card counter">
-          <span className="tag tag-n">(N)</span>
-          <div className="num" style={{ fontSize: 40 }}>{range - a.useN}</div>
-          <div className="lbl">z {range} dni bez</div>
+        <div className={'day-strip' + (range > 14 ? ' dense' : '')}>
+          {a.days.map((k) => {
+            const ua = a.st.A.has(k), un = a.st.N.has(k);
+            const cls = ua && un ? 'both' : ua ? 'a' : un ? 'n' : k < settings.startDate && !a.st.A.has(k) && !a.st.N.has(k) ? 'none' : 'clean';
+            return <i key={k} className={cls} title={fmtDay(k)} />;
+          })}
         </div>
-      </div>
+      </section>
 
       <div className="card stack">
         <div className="card-title" style={{ margin: 0 }}>Najsilniejszy głód w ciągu dnia</div>
         {points.some((p) => p != null)
-          ? <LineChart points={points} labels={labels} height={140} />
+          ? <LineChart points={points} labels={labels} height={150} area />
           : <p className="small faint">Brak ocen głodu w tym okresie – pojawią się z wpisów i SOS.</p>}
       </div>
 

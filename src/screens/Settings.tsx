@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Settings } from '../db';
 import { DOW_SHORT, uid } from '../lib';
 import { exportBackup, importBackup, isNative, scheduleReminders } from '../native';
 import { I, TopBar, useApp } from '../ui';
+import { connectGoogle, disconnectGoogle, syncTasks } from '../google';
 
 function EditList({ items, onChange, placeholder }: { items: string[]; onChange: (v: string[]) => void; placeholder: string }) {
   const [v, setV] = useState('');
@@ -25,6 +26,8 @@ function EditList({ items, onChange, placeholder }: { items: string[]; onChange:
 export default function SettingsScreen() {
   const { settings, setSettings, go, toast } = useApp();
   const [s, setS] = useState<Settings>(settings);
+  // zmiany zapisane gdzie indziej (np. synchronizacja Google) nie mogą zostać nadpisane starą kopią
+  useEffect(() => { setS((cur) => ({ ...cur, google: settings.google })); }, [settings.google]);
   const [newSym, setNewSym] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -91,6 +94,8 @@ export default function SettingsScreen() {
           <input type="checkbox" checked={s.reminders.backup} onChange={(e) => rem({ backup: e.target.checked })} />
         </label>
       </div>
+
+      <GoogleCard s={s} patch={patch} />
 
       <div className="card stack">
         <h3>Kopia na Google Drive</h3>
@@ -160,6 +165,43 @@ export default function SettingsScreen() {
       </details>
 
       <p className="hint" style={{ textAlign: 'center' }}>Dane są tylko na tym telefonie. Aplikacja nie wysyła ich nigdzie sama.</p>
+    </div>
+  );
+}
+
+function GoogleCard({ s, patch }: { s: Settings; patch: (p: Partial<Settings>) => Promise<void> }) {
+  const { toast } = useApp();
+  const [cid, setCid] = useState(s.google?.clientId ?? '');
+  const [busy, setBusy] = useState(false);
+  const connected = !!s.google?.listId;
+  const connect = async () => {
+    setBusy(true);
+    try {
+      await patch({ google: { ...(s.google ?? {}), clientId: cid.trim() } });
+      await connectGoogle(cid.trim());
+      toast(await syncTasks());
+    } catch (e) { toast((e as Error).message || 'Nie udało się połączyć'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="card stack">
+      <h3>Zadania Google</h3>
+      <p className="small muted">Kartki z terapii trafiają do listy „Terapia” w Twoich Zadaniach Google. Odhaczenie w jednym miejscu odhacza w drugim. Zdjęcia zostają tylko w aplikacji.</p>
+      {connected ? (
+        <>
+          <p className="small">Połączono{s.google?.email ? ` jako ${s.google.email}` : ''}.</p>
+          <button className="btn ghost danger" onClick={async () => { await disconnectGoogle(); toast('Rozłączono'); }}>Rozłącz</button>
+        </>
+      ) : (
+        <>
+          <label className="field"><span>Identyfikator klienta (Web client ID)</span>
+            <input type="text" value={cid} placeholder="…apps.googleusercontent.com" onChange={(e) => setCid(e.target.value)} />
+          </label>
+          <button className="btn primary" disabled={busy || !cid.trim().endsWith('.apps.googleusercontent.com')} onClick={connect}>
+            {busy ? 'Łączę…' : 'Połącz z Google'}
+          </button>
+        </>
+      )}
     </div>
   );
 }

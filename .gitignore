@@ -25,3 +25,4 @@ dist-ssr
 android/
 ios/
 *.tar.gz
+google-sync.tar.gz

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Settings } from '../db';
 import { HELPLINES, type Balance } from '../data';
 import { uid, zl } from '../lib';
@@ -8,46 +8,70 @@ import { I, TopBar, useApp } from '../ui';
 export default function Plan() {
   const { settings, setSettings } = useApp();
   const [s, setS] = useState<Settings>(settings);
+  // zmiany zapisane gdzie indziej (np. synchronizacja Google) nie mogą zostać nadpisane starą kopią
+  useEffect(() => { setS((cur) => ({ ...cur, google: settings.google })); }, [settings.google]);
   const patch = (p: Partial<Settings>) => { const n = { ...s, ...p }; setS(n); setSettings(n); };
 
   return (
     <div className="stack-lg">
-      <TopBar title="Mój plan" />
-      <p className="muted" style={{ marginTop: -12 }}>
-        Twoje sposoby na trudne sytuacje. Uzupełniaj je po sesjach. Najważniejsze rzeczy z tego ekranu pojawiają się w SOS.
-      </p>
+      <TopBar title="Mój plan" sub="Twoje sposoby na trudne chwile. Najważniejsze pojawiają się w SOS." />
+      <PlanSummary s={s} />
 
-      <Section title="Jeśli… to…" hint="Konkretny plan na konkretną sytuację działa lepiej niż ogólne postanowienie." open>
-        {s.plans.map((p, i) => (
-          <div key={p.id} className="ifthen">
-            <div className="row between">
-              <span className="tiny faint">Sytuacja {i + 1}</span>
-              <button className="link small danger" onClick={() => patch({ plans: s.plans.filter((x) => x.id !== p.id) })}>Usuń</button>
-            </div>
-            <label className="if-line"><b>Jeśli</b>
-              <textarea rows={2} value={p.when} onChange={(e) => patch({ plans: s.plans.map((x) => x.id === p.id ? { ...x, when: e.target.value } : x) })} />
-            </label>
-            <label className="if-line"><b>to</b>
-              <textarea rows={2} value={p.then} onChange={(e) => patch({ plans: s.plans.map((x) => x.id === p.id ? { ...x, then: e.target.value } : x) })} />
-            </label>
+      <Section title="Jeśli… to…" count={s.plans.length} hint="Konkretny plan na konkretną sytuację działa lepiej niż ogólne postanowienie." open
+        editable render={(editing) => editing ? (
+          <>
+            {s.plans.map((p, i) => (
+              <div key={p.id} className="ifthen">
+                <div className="row between">
+                  <span className="tiny faint">Sytuacja {i + 1}</span>
+                  <button className="link small danger" onClick={() => patch({ plans: s.plans.filter((x) => x.id !== p.id) })}>Usuń</button>
+                </div>
+                <label className="if-line"><b>Jeśli</b>
+                  <textarea rows={2} value={p.when} onChange={(e) => patch({ plans: s.plans.map((x) => x.id === p.id ? { ...x, when: e.target.value } : x) })} />
+                </label>
+                <label className="if-line"><b>to</b>
+                  <textarea rows={2} value={p.then} onChange={(e) => patch({ plans: s.plans.map((x) => x.id === p.id ? { ...x, then: e.target.value } : x) })} />
+                </label>
+              </div>
+            ))}
+            <button className="btn block" onClick={() => patch({ plans: [...s.plans, { id: uid(), when: '', then: '' }] })}>{I.plus} Dodaj sytuację</button>
+          </>
+        ) : (
+          <div className="rule-list">
+            {s.plans.filter((p) => p.when.trim()).map((p) => (
+              <div key={p.id} className="rule">
+                <p className="rule-if"><span>Jeśli</span> {p.when}</p>
+                <p className="rule-then"><span>to</span> {p.then || <i className="faint">dopisz, co robisz</i>}</p>
+              </div>
+            ))}
           </div>
-        ))}
-        <button className="btn block" onClick={() => patch({ plans: [...s.plans, { id: uid(), when: '', then: '' }] })}>{I.plus} Dodaj sytuację</button>
-      </Section>
+        )} />
 
-      <Section title="Myśli, które mnie przekonują" hint="Zapisz myśl przyzwalającą i swoją odpowiedź na nią. Odpowiedź przeczytasz w SOS, kiedy myśl wróci.">
-        {s.thoughts.map((t) => (
-          <div key={t.id} className="ifthen">
-            <div className="row between">
-              <textarea rows={1} className="thought-in grow" value={t.thought} placeholder="Myśl" onChange={(e) => patch({ thoughts: s.thoughts.map((x) => x.id === t.id ? { ...x, thought: e.target.value } : x) })} />
-              <button className="icon-btn" style={{ width: 34, height: 34 }} aria-label="Usuń" onClick={() => patch({ thoughts: s.thoughts.filter((x) => x.id !== t.id) })}>{I.close}</button>
-            </div>
-            <textarea rows={2} value={t.answer} placeholder="Moja odpowiedź: co naprawdę dzieje się potem? Co już wiem z doświadczenia?"
-              onChange={(e) => patch({ thoughts: s.thoughts.map((x) => x.id === t.id ? { ...x, answer: e.target.value } : x) })} />
+      <Section title="Myśli, które mnie przekonują" count={s.thoughts.length} hint="Myśl przyzwalająca i Twoja odpowiedź na nią. Odpowiedź przeczytasz w SOS, kiedy myśl wróci."
+        editable render={(editing) => editing ? (
+          <>
+            {s.thoughts.map((t) => (
+              <div key={t.id} className="ifthen">
+                <div className="row between">
+                  <textarea rows={1} className="thought-in grow" value={t.thought} placeholder="Myśl" onChange={(e) => patch({ thoughts: s.thoughts.map((x) => x.id === t.id ? { ...x, thought: e.target.value } : x) })} />
+                  <button className="icon-btn" style={{ width: 34, height: 34 }} aria-label="Usuń" onClick={() => patch({ thoughts: s.thoughts.filter((x) => x.id !== t.id) })}>{I.close}</button>
+                </div>
+                <textarea rows={2} value={t.answer} placeholder="Moja odpowiedź: co naprawdę dzieje się potem? Co już wiem z doświadczenia?"
+                  onChange={(e) => patch({ thoughts: s.thoughts.map((x) => x.id === t.id ? { ...x, answer: e.target.value } : x) })} />
+              </div>
+            ))}
+            <button className="btn block" onClick={() => patch({ thoughts: [...s.thoughts, { id: uid(), thought: '', answer: '' }] })}>{I.plus} Dodaj myśl</button>
+          </>
+        ) : (
+          <div className="rule-list">
+            {s.thoughts.filter((t) => t.thought.trim()).map((t) => (
+              <div key={t.id} className="rule">
+                <p className="rule-quote">„{t.thought}”</p>
+                {t.answer ? <p className="rule-then">{t.answer}</p> : <span className="tag-todo">dopisz odpowiedź</span>}
+              </div>
+            ))}
           </div>
-        ))}
-        <button className="btn block" onClick={() => patch({ thoughts: [...s.thoughts, { id: uid(), thought: '', answer: '' }] })}>{I.plus} Dodaj myśl</button>
-      </Section>
+        )} />
 
       <Section title="Do kogo mogę zadzwonić" hint="Osoba, która wie o terapii i odbierze. Wystarczy jedna.">
         <Contacts s={s} patch={patch} />
@@ -93,15 +117,41 @@ export default function Plan() {
   );
 }
 
-function Section({ title, hint, open, children }: { title: string; hint?: string; open?: boolean; children: ReactNode }) {
+function Section({ title, hint, open, children, count, editable, render }: {
+  title: string; hint?: string; open?: boolean; children?: ReactNode; count?: number;
+  editable?: boolean; render?: (editing: boolean) => ReactNode;
+}) {
+  const [editing, setEditing] = useState(false);
   return (
     <details className="card plan-sec" open={open}>
-      <summary><span>{title}</span><span className="chev-down">{I.back}</span></summary>
+      <summary>
+        <span className="row" style={{ gap: 8 }}>{title}{count != null && <span className="count-pill">{count}</span>}</span>
+        <span className="chev-down">{I.back}</span>
+      </summary>
       <div className="stack" style={{ marginTop: 12 }}>
         {hint && <p className="hint">{hint}</p>}
-        {children}
+        {render ? render(editing) : children}
+        {editable && (
+          <button className={'btn ' + (editing ? 'primary' : 'ghost')} onClick={() => setEditing(!editing)}>
+            {editing ? 'Gotowe' : <>{I.pen} Edytuj</>}
+          </button>
+        )}
       </div>
     </details>
+  );
+}
+
+function PlanSummary({ s }: { s: Settings }) {
+  const answered = s.thoughts.filter((t) => t.thought.trim() && t.answer.trim()).length;
+  const items = [
+    { n: s.plans.filter((p) => p.when.trim() && p.then.trim()).length, l: 'planów na sytuacje' },
+    { n: answered, l: `z ${s.thoughts.length} myśli z odpowiedzią` },
+    { n: s.contacts.length, l: s.contacts.length === 1 ? 'zaufana osoba' : 'zaufanych osób' },
+  ];
+  return (
+    <div className="plan-summary">
+      {items.map((it) => <div key={it.l}><b>{it.n}</b><span>{it.l}</span></div>)}
+    </div>
   );
 }
 

@@ -5,6 +5,7 @@ import { db, defaultSettings, requestPersistence, saveSettings, type Settings } 
 import { dayKey } from './lib';
 import { AppCtx, I, type Route } from './ui';
 import { isNative, onNotificationOpen, scheduleReminders } from './native';
+import { initGoogle } from './google';
 import Home from './screens/Home';
 import Sos from './screens/Sos';
 import EntryForm from './screens/EntryForm';
@@ -58,6 +59,10 @@ export default function App() {
       scheduleReminders(settings).catch(() => {});
     }
   }, [settings]);
+
+  // Biblioteka Google musi się załadować wcześniej, zanim ktoś kliknie „Synchronizuj”
+  const gid = settings?.google?.clientId;
+  useEffect(() => { if (gid) initGoogle(gid).catch(() => {}); }, [gid]);
 
   // Przycisk „wstecz” w Androidzie
   const state = useRef({ route, sos });

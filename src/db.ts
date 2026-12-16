@@ -51,6 +51,9 @@ export type Task = {
   due?: string; // YYYY-MM-DD
   done: boolean;
   photos: string[]; // data URL (JPEG)
+  updated?: number; // ms, do synchronizacji z Zadaniami Google
+  gid?: string; // id zadania w Google Tasks
+  noSync?: boolean; // usunięte w Google, zostaje tylko tutaj
 };
 
 export type Settings = {
@@ -78,6 +81,7 @@ export type Settings = {
     backup: boolean;
   };
   lastBackup?: number;
+  google?: { clientId: string; listId?: string; lastSync?: number; email?: string };
 };
 
 export function defaultSettings(today: string): Settings {

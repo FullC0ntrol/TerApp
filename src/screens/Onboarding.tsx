@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useApp } from '../ui';
+import { SecTitle, Sea, useApp } from '../ui';
 import { dayKey } from '../lib';
 import { scheduleReminders } from '../native';
 
@@ -23,38 +23,39 @@ export default function Onboarding() {
   };
 
   return (
-    <div className="app">
-      <div className="stack-lg" style={{ paddingTop: 30 }}>
-        <div className="stack">
-          <h1 style={{ fontSize: 36 }}>Dzienniczek</h1>
-          <p className="muted">
-            Narzędzie do zadań z terapii i na chwile, gdy łapie głód. Wszystko zostaje na tym telefonie.
-          </p>
+    <div className="app onboard">
+      <section className="onboard-hero">
+        <h1>Dzienniczek</h1>
+        <p>Zadania z terapii i pomoc, kiedy łapie głód. Wszystko zostaje na tym telefonie.</p>
+        <div className="sea" aria-hidden="true">
+          <Sea layers={[
+            { color: '#1f5f68', amp: 9, base: 30, periods: 4, cls: 'w1', opacity: 0.75 },
+            { color: '#63c7c3', amp: 6, base: 44, periods: 6, cls: 'w2' },
+          ]} />
         </div>
+      </section>
 
+      <div className="stack-lg" style={{ marginTop: 22 }}>
+        <SecTitle>Od kiedy liczymy</SecTitle>
         <div className="card stack">
-          <h3>Kiedy ostatnio był alkohol?</h3>
-          <input type="date" value={lastA} max={today} onChange={(e) => setLastA(e.target.value)} />
-          <p className="hint">Od tego dnia liczę dni bez alkoholu.</p>
-        </div>
-
-        <div className="card stack">
-          <h3>Kiedy ostatnio był (N)?</h3>
-          <input type="date" value={lastN} max={today} disabled={neverN} onChange={(e) => setLastN(e.target.value)} />
+          <label className="field"><span><span className="dot-a" />Ostatni raz alkohol</span>
+            <input type="date" value={lastA} max={today} onChange={(e) => setLastA(e.target.value)} />
+          </label>
+          <label className="field"><span><span className="dot-n" />Ostatni raz (N)</span>
+            <input type="date" value={lastN} max={today} disabled={neverN} onChange={(e) => setLastN(e.target.value)} />
+          </label>
           <label className="row small muted">
             <input type="checkbox" checked={neverN} onChange={(e) => setNeverN(e.target.checked)} /> Nie pamiętam / nie dotyczy
           </label>
         </div>
 
-        <div className="card stack">
-          <h3>Co jest już ustawione</h3>
-          <p className="small muted">
-            • Objawy głodu z Twoich 4 kartek (36 pozycji, możesz edytować).<br />
-            • Koszty z kartki 6: ok. {settings.perDayA} zł/dzień alkohol i {settings.perDayN} zł/dzień (N).<br />
-            • Przypomnienie o dzienniczku o {settings.reminders.diaryTime} i ostrzeżenia w piątek, sobotę i niedzielę o {settings.reminders.riskTime}.
-          </p>
-          <p className="hint">Wszystko zmienisz w Ustawieniach.</p>
+        <SecTitle>Już przygotowane z Twoich kartek</SecTitle>
+        <div className="ready-list">
+          <div><b>36</b><span>objawów głodu z 4 kartek</span></div>
+          <div><b>{settings.perDayA + settings.perDayN} zł</b><span>dziennie zostaje w kieszeni bez picia i brania</span></div>
+          <div><b>{settings.reminders.diaryTime}</b><span>przypomnienie o dzienniczku, a w pt, sob i niedz o {settings.reminders.riskTime} ostrzeżenie</span></div>
         </div>
+        <p className="hint" style={{ marginTop: -12 }}>Wszystko zmienisz później w Ustawieniach.</p>
 
         <button className="btn primary block" onClick={start}>Zaczynam</button>
       </div>

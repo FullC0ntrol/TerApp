@@ -125,3 +125,25 @@ export const DEFAULT_REWARDS: Reward[] = [
   { id: 'r4', days: 30, what: '' },
   { id: 'r5', days: 90, what: '' },
 ];
+
+// Grupy objawów w dzienniczku (po id; objawy dodane przez Ciebie trafiają do „Inne”)
+export const SYMPTOM_GROUPS: { name: string; ids: string[] }[] = [
+  { name: 'Myśli', ids: ['silna-potrzeba', 'natretne', 'przyzwalajace', 'pozytywne-dzialanie', 'przypominanie', 'wspomnienia', 'abstynenckie-myslenie', 'zwatpienie', 'rozzalenie', 'zamiana', 'sny', 'smak-zapach'] },
+  { name: 'Emocje', ids: ['napiecie', 'zlosc', 'frustracja', 'smutek', 'lek', 'wstyd', 'ekscytacja', 'apatia', 'konflikty', 'brak-czegos'] },
+  { name: 'Ciało', ids: ['ssanie', 'suchy-kac', 'suchosc', 'serce', 'oddech', 'drzenie', 'dreszcze', 'potliwosc', 'bol'] },
+  { name: 'Głowa, sen i energia', ids: ['skupienie', 'pamiec', 'zmeczenie', 'nadpobudliwosc', 'sen'] },
+];
+
+// Krótsze etykiety do kafelków (pełna nazwa zostaje w raporcie)
+export const SYMPTOM_SHORT: Record<string, string> = {
+  'silna-potrzeba': 'Silna potrzeba, by od razu wypić / wziąć',
+  'smak-zapach': 'Smak, zapach alkoholu, gdy go nie ma',
+  'napiecie': 'Stałe napięcie, rozdrażnienie',
+  'natretne': 'Natrętne myśli o alkoholu / dragach',
+  'przypominanie': 'Wspominanie przyjemnego stanu',
+  'przyzwalajace': 'Myśli przyzwalające',
+  'wspomnienia': 'Skupianie się na wspomnieniach z picia',
+  'abstynenckie-myslenie': 'Trudności w myśleniu o abstynencji',
+  'nadpobudliwosc': 'Nadpobudliwość, nadmiar energii',
+  'bol': 'Ból (głowy, mięśni)',
+};
